@@ -1,0 +1,106 @@
+{
+  "iteration": 1,
+  "summary": "All 8 acceptance-matrix criteria exercised: 8 backend pytest checks + 8 browser checks, all passed. No bugs found. The two expected environment limits (Reddit 403, X unconfigured) were verified as intentionally surfaced, not faked.",
+  "passed": 16,
+  "failed": 0,
+  "retest_needed": false,
+  "bugs": [],
+  "action_items": [],
+  "checks": [
+    {
+      "criterion": "Public dashboard loads with no login and shows a ranked list of AI/tech trends",
+      "name": "test_trends_list_ranked_no_auth (test_tscheck_public_dashboard_ranked_list.py)",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/trends -> 200; items list non-empty; combined_score values non-increasing across list"
+    },
+    {
+      "criterion": "Public dashboard loads with no login and shows a ranked list of AI/tech trends",
+      "name": "dashboard-ranked-list-public",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Navigated to / (localhost); [data-testid='ranked-trends-list'] visible with >0 article cards; no password/login input present"
+    },
+    {
+      "criterion": "Public dashboard loads with no login and shows a ranked list of AI/tech trends (preview ingress)",
+      "name": "dashboard-ranked-list-public-preview-url",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Navigated via https://build-hub-1053.preview.emergentagent.com; ranked-trends-list visible with >0 cards"
+    },
+    {
+      "criterion": "Every listed trend shows title, summary, why-trending, and source links",
+      "name": "test_trend_detail_has_why_trending_and_source_links + test_trend_not_found_returns_404_clean (test_tscheck_trend_detail_sources.py)",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/trends/<id> -> 200 with title/summary/why_trending/sources[].url all http(s); GET /api/trends/does-not-exist -> 404 {'detail':'Trend not found'}"
+    },
+    {
+      "criterion": "Every listed trend shows title, summary, why-trending, and source links",
+      "name": "trend-detail-why-trending-sources",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Clicked first trend's title link; [data-testid='trend-detail-view'] shown with why-trending-content and >=1 [data-testid^='source-link-'] anchor with http(s) href"
+    },
+    {
+      "criterion": "Feed view shows newly detected trends, newest first",
+      "name": "test_feed_newest_first (test_tscheck_feed_newest_first.py)",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/feed -> 200; first_detected_at timestamps strictly descending across returned items"
+    },
+    {
+      "criterion": "Feed view shows newly detected trends, newest first",
+      "name": "newest-feed-newest-first",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Clicked [data-testid='nav-tab-newest']; [data-testid='newest-signals-feed'] visible with >0 cards"
+    },
+    {
+      "criterion": "Manual 'Refresh now' triggers a pipeline run and UI reflects run state",
+      "name": "refresh-pipeline-run-state",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Clicked [data-testid='btn-refresh-pipeline-console']; [data-testid='pipeline-state'] -> INGESTING, button disabled while running, then returned to IDLE and [data-testid='pipeline-status-badge'] -> SYNCED within 2 minutes"
+    },
+    {
+      "criterion": "Source filter pills and keyword search narrow the ranked list",
+      "name": "source-filter-and-search-narrow-list",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Clicked [data-testid='source-filter-arxiv']: all visible cards contained ARXIV badge; [data-testid='source-filter-all'] restored full count; typing an unmatched keyword in [data-testid='search-trends-input'] showed empty state; clearing restored full count"
+    },
+    {
+      "criterion": "Pipeline console reports per-source ingestion health honestly",
+      "name": "test_status_reports_all_source_health (test_tscheck_pipeline_source_health.py)",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/status -> 200; sources include reddit,x,huggingface,github,arxiv; huggingface/github/arxiv ok=true with items_ingested>0; reddit ok=false (403), x ok=false (unconfigured) as expected"
+    },
+    {
+      "criterion": "Pipeline console reports per-source ingestion health honestly",
+      "name": "pipeline-console-source-health-matrix",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "On /pipeline, [data-testid='source-health-<platform>'] rows visible for all 5 platforms; huggingface/github/arxiv show ONLINE; reddit shows ERROR; x shows ERROR/UNCONFIGURED"
+    },
+    {
+      "criterion": "API contract and error handling",
+      "name": "test_health_endpoint + test_trends_feed_status_contract + test_trend_404_no_stack_trace (test_tscheck_api_contract.py)",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/health, /api/trends, /api/feed, /api/status all -> 200; GET /api/trends/does-not-exist -> 404 {'detail':'Trend not found'}, no traceback in body"
+    },
+    {
+      "criterion": "Loading/empty/error states plus scoring model page render; no uncaught console errors",
+      "name": "scoring-model-page-no-console-errors",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Navigated / then clicked [data-testid='nav-tab-model']; [data-testid='scoring-model-page'] visible containing EARLINESS/MOMENTUM/COMBINED formula text; zero page/console errors captured across the flow"
+    }
+  ],
+  "notes": [
+    "Reddit 403 and X unconfigured are confirmed expected environment limits per briefing, not defects.",
+    "8 criteria in acceptance_matrix covered by 16 total artifacts (8 backend pytest files/tests + 8 browser checks); one browser check (dashboard-ranked-list-public) was additionally re-run against the public preview ingress URL per instructions."
+  ]
+}

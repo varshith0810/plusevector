@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+@theme {
+  --color-page: #090b10;
+  --color-panel: #10141d;
+  --color-card: #161b26;
+  --color-line: #1e293b;
+  --color-line2: #273549;
+  --color-ink: #f0f4f8;
+  --color-ink-dim: #8a99ad;
+  --color-ink-mid: #a1b2c6;
+  --color-accent: #00e599;
+  --color-accent-dark: #041b12;
+  --color-accent2: #38bdf8;
+  --color-danger: #f87171;
+  --color-success: #34d399;
+  --color-warning: #fbbf24;
+  --color-momentum: #a78bfa;
+
+  --font-heading: "JetBrains Mono", "IBM Plex Mono", monospace;
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+
+  --animate-pulse-live: pulseLive 2s ease-in-out infinite;
+  --animate-blink: blink 1.2s steps(2, start) infinite;
+
+  @keyframes pulseLive {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.35;
+    }
+  }
+  @keyframes blink {
+    to {
+      visibility: hidden;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+body {
+  background-color: var(--color-page);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgba(0, 229, 153, 0.25);
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #273549;
+  border-radius: 4px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
