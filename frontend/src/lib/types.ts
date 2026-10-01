@@ -60,3 +60,49 @@ export interface RefreshResponse {
   started: boolean;
   message: string;
 }
+
+export interface ScorePoint {
+  run_at: string;
+  earliness_score: number;
+  momentum_score: number;
+  combined_score: number;
+  mention_count: number;
+  total_engagement: number;
+}
+
+export interface TrendHistory {
+  trend_id: string;
+  title: string;
+  points: ScorePoint[];
+  delta_combined: number;
+  delta_window_hours: number;
+}
+
+export interface AcceleratingTrend {
+  id: string;
+  title: string;
+  category: string;
+  combined_score: number;
+  previous_combined: number;
+  delta_combined: number;
+  delta_window_hours: number;
+  source_platforms: Platform[];
+  points: ScorePoint[];
+}
+
+export interface AcceleratingResponse {
+  items: AcceleratingTrend[];
+}
+
+export type Cadence = "daily" | "weekly";
+
+export interface SubscribeResponse {
+  ok: boolean;
+  message: string;
+  cadence: Cadence;
+}
+
+export interface UnsubscribeResponse {
+  ok: boolean;
+  message: string;
+}

@@ -14,6 +14,11 @@ surfaces emerging trends early. Every trend carries: title, short summary, a pla
 - `raw_items` — every ingested public item, unique on (platform, external_id). Idempotent.
 - `trend_meta` — LLM briefing cache keyed by cluster signature (dedupes LLM spend).
 - `pipeline_runs` — one doc per run: duration, counts, per-source status, log lines.
+- `score_history` — one immutable point per (trend_id, run_at): earliness/momentum/combined
+  + mention_count/total_engagement. Unique index on (trend_id, run_at). Powers the history
+  chart and the "accelerating now" ranking.
+- `subscribers` — digest recipients: email (unique), cadence (`daily`|`weekly`), created_at.
+- `digest_runs` — one doc per cron delivery keyed by `run_id` for idempotency + send stats.
 
 ## Pipeline (backend/routers/pipeline.py)
 1. **Ingest** (httpx, key-free public APIs): Reddit (often 403 from DC IPs — reported
@@ -42,18 +47,42 @@ run at startup when store is empty; POST /api/refresh triggers manual runs.
 ## API (all on api_router, prefix /api)
 - GET /api/trends?limit&offset&source — ranked by combined score
 - GET /api/trends/{id} — detail with embedded sources
+- GET /api/trends/{id}/history?limit — score points oldest-first + delta_combined/window
+- GET /api/accelerating?limit — biggest positive combined-score risers (needs ≥2 points)
 - GET /api/feed?limit&offset&source — newly detected trends, newest first (AC7)
-- POST /api/refresh — trigger run (202-style; started=false if already running)
+- POST /api/refresh — trigger run (started=false if already running)
 - GET /api/status — running flag, last/next run, per-source health, log
+- POST /api/subscribe {email, cadence} — digest signup (422 on bad email)
+- GET /api/unsubscribe?email&token — HMAC-token unsubscribe (400 on bad token)
+- POST /api/cron/digest-daily | /api/cron/digest-weekly — cron-only, Bearer
+  WEBHOOK_CRON_SECRET; 401 otherwise. Acks immediately, sends in a background task,
+  idempotent on X-Webhook-Id.
 - GET /api/health
 
+## Email digest
+Emergent-managed Resend proxy via `lib/email_sender.py` (`EMERGENT_EMAIL_KEY`,
+`EMAIL_FROM_NAME=PulseVector`). The playbook's `_assert_safe_email` guardrail gate runs on
+every send. Recipients come only from the `subscribers` collection; HTML comes only from the
+server-side template in `routers/digest.py` (no caller-supplied recipient/subject/body).
+Every email carries an HMAC unsubscribe link to `/unsubscribe` on this app's own domain.
+Schedule lives in `.emergent/crons.yml`: daily 09:00 IST, weekly Monday 09:00 IST.
+
+## Trend history
+`score_history` gets one point per trend per pipeline run (written in `_upsert_trend`). The
+detail dossier renders a hand-rolled SVG multi-series chart (combined/earliness/momentum —
+no charting dependency); trend cards and the accelerating panel render a compact sparkline.
+`/api/accelerating` ranks trends by `last.combined − first.combined` over their recorded
+window, excluding anything with <2 points or a non-positive delta — so it is empty until
+trends have been scored across at least two runs, which is correct, not a bug.
+
 ## Frontend (Vite + React 19 + TS strict + Tailwind v4, port 3000, /api proxied)
-Pages: `/` Ranked Radar (+ source health sidebar, formula card), `/newest` newest-first
-feed, `/pipeline` ingestion console (refresh, source matrix, run log, formulas),
-`/model` scoring model doc, `/trends/:id` detail dossier. TanStack Query everywhere;
-status polls faster while running and invalidates trends/feed when a run completes.
-Design: Neo-Terminal dark (#090B10 page, #00E599 accent), JetBrains Mono headings,
-IBM Plex Sans body, motion entrance animations, full data-testid coverage.
+Pages: `/` Ranked Radar (+ accelerating-now panel, digest subscribe form, source health
+sidebar, formula card), `/newest` newest-first feed, `/pipeline` ingestion console (refresh,
+source matrix, run log, formulas), `/model` scoring model doc, `/trends/:id` detail dossier
+with the score-history chart, `/unsubscribe` digest unsubscribe confirmation. TanStack Query
+everywhere; status polls faster while running and invalidates trends/feed when a run
+completes. Design: Neo-Terminal dark (#090B10 page, #00E599 accent), JetBrains Mono
+headings, IBM Plex Sans body, motion entrance animations, full data-testid coverage.
 
 ## Auth
 None (public MVP per PRD AC1). No accounts, no login. memory/test_credentials.md notes this.
@@ -62,4 +91,7 @@ None (public MVP per PRD AC1). No accounts, no login. memory/test_credentials.md
 - Reddit returns 403 from datacenter IPs → source shows ERROR, app still satisfies AC3
   (3 live sources: GitHub, Hugging Face, arXiv).
 - X requires a paid/credentialed API → shows UNCONFIGURED; set X_BEARER_TOKEN in
-  backend/.env to enable the adapter.
+  backend/.env (then `sudo supervisorctl restart backend`) to enable the adapter. The
+  adapter is fully written and requests `expansions=author_id` for real @handles.
+- `/api/accelerating` and the detail history chart need ≥2 pipeline runs per trend before
+  they show a curve; with auto-refresh at 10 min this fills in on its own.

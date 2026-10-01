@@ -9,13 +9,15 @@ load_dotenv()
 from fastapi import APIRouter, FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
-from lib.db import raw_items_col, runs_col, trends_col  # noqa: E402
+from lib.db import history_col, raw_items_col, runs_col, subscribers_col, trends_col  # noqa: E402
 from models.models import PLATFORMS  # noqa: E402
-from routers import pipeline, refresh, trends  # noqa: E402
+from routers import digest, pipeline, refresh, subscribers, trends  # noqa: E402
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(trends.router)
 api_router.include_router(refresh.router)
+api_router.include_router(subscribers.router)
+api_router.include_router(digest.router)
 
 
 @asynccontextmanager
@@ -26,6 +28,9 @@ async def lifespan(app: FastAPI):
     await trends_col.create_index([("first_detected_at", -1)])
     await raw_items_col.create_index([("platform", 1), ("external_id", 1)], unique=True)
     await runs_col.create_index([("run_at", -1)])
+    await history_col.create_index([("trend_id", 1), ("run_at", -1)])
+    await history_col.create_index([("trend_id", 1), ("run_at", 1)], unique=True)
+    await subscribers_col.create_index("email", unique=True)
 
     async def scheduler() -> None:
         interval = int(os.environ.get("AUTO_INTERVAL_SECONDS", "600"))

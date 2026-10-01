@@ -6,13 +6,30 @@ trend in plain language with verifiable source links.
 
 ## Surfaces
 - **Ranked Radar** (`/`) — trends ranked by combined earliness+momentum score, with filter
-  pills, keyword search, live source-health sidebar and the ranking formula.
+  pills, keyword search, an **Accelerating Now** panel (biggest score risers with
+  sparklines), the **email digest signup**, live source-health sidebar and the ranking formula.
 - **Newest Signals** (`/newest`) — newly detected trends, newest first.
 - **Pipeline & Sources** (`/pipeline`) — refresh trigger, per-source ingestion health
   matrix, run log, scoring formulas.
 - **Scoring Model** (`/model`) — the exact, current scoring definitions.
-- **Trend dossier** (`/trends/:id`) — telemetry, summary, why-it's-trending analysis and
-  linked source evidence.
+- **Trend dossier** (`/trends/:id`) — telemetry, summary, why-it's-trending analysis, a
+  **score-history chart** (combined/earliness/momentum over every run) and linked source
+  evidence.
+- **Unsubscribe** (`/unsubscribe`) — one-click, token-protected digest opt-out.
+
+## Email digest
+Daily (09:00 IST) and weekly (Monday 09:00 IST) emails of the top trends, sent through
+Emergent's managed Resend integration — no API key needed. Visitors subscribe with just an
+email and a cadence; every message carries an HMAC-signed unsubscribe link. Schedules live
+in `.emergent/crons.yml`; the cron endpoints require `Authorization: Bearer
+$WEBHOOK_CRON_SECRET`, ack immediately and send in the background with per-delivery
+idempotency.
+
+## Trend history
+Every pipeline run appends one immutable score point per trend to `score_history`. The
+dossier draws a hand-rolled SVG multi-series chart (no charting dependency) and
+`/api/accelerating` ranks the biggest positive movers. Both need a trend to appear in at
+least two runs before a curve exists — with 10-minute auto-refresh that fills in on its own.
 
 ## Sources (free / public)
 | Source | Method | Notes |
@@ -52,4 +69,6 @@ items — never fabricated. If generation fails, a data-derived fallback is used
   proxied to :8001).
 - Mongo: local `mongod`, db `pulsevector`.
 - Env (`backend/.env`): `MONGO_URL`, `DB_NAME`, `EMERGENT_LLM_KEY`, `CORS_ORIGINS`,
-  `AUTO_INTERVAL_SECONDS`, `X_BEARER_TOKEN` (optional).
+  `AUTO_INTERVAL_SECONDS`, `EMERGENT_EMAIL_KEY`, `EMAIL_FROM_NAME`, `WEBHOOK_CRON_SECRET`,
+  `PUBLIC_APP_URL`, and `X_BEARER_TOKEN` (optional — set it to switch X ingestion on, then
+  `sudo supervisorctl restart backend`).

@@ -14,3 +14,6 @@ trends_col = db.trends
 raw_items_col = db.raw_items
 meta_cache_col = db.trend_meta
 runs_col = db.pipeline_runs
+history_col = db.score_history
+subscribers_col = db.subscribers
+digest_runs_col = db.digest_runs

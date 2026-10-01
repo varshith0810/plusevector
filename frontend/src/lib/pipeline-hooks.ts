@@ -3,7 +3,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { apiGet, apiPost } from "./api";
-import type { PipelineStatus, RefreshResponse, TrendListResponse } from "./types";
+import type {
+  AcceleratingResponse,
+  Cadence,
+  PipelineStatus,
+  RefreshResponse,
+  SubscribeResponse,
+  TrendHistory,
+  TrendListResponse,
+} from "./types";
 
 /** Live pipeline status. Polls faster while a run is in flight, and
  * invalidates trend/feed queries the moment a run completes. */
@@ -64,5 +72,30 @@ export function useFeed(source: string | null) {
     queryKey: ["feed", source],
     queryFn: () => apiGet<TrendListResponse>(`/feed?${params.toString()}`),
     refetchInterval: 60000,
+  });
+}
+
+export function useTrendHistory(trendId: string | undefined) {
+  return useQuery({
+    queryKey: ["history", trendId],
+    queryFn: () => apiGet<TrendHistory>(`/trends/${trendId}/history`),
+    enabled: Boolean(trendId),
+  });
+}
+
+export function useAccelerating() {
+  return useQuery({
+    queryKey: ["accelerating"],
+    queryFn: () => apiGet<AcceleratingResponse>("/accelerating?limit=5"),
+    refetchInterval: 60000,
+  });
+}
+
+export function useSubscribe() {
+  return useMutation({
+    mutationFn: (payload: { email: string; cadence: Cadence }) =>
+      apiPost<SubscribeResponse>("/subscribe", payload),
+    onSuccess: (data) => toast.success(data.message),
+    onError: (error) => toast.error(`Could not subscribe: ${error.message}`),
   });
 }

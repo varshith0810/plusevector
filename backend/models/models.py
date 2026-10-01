@@ -1,7 +1,7 @@
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 
 PLATFORMS = ["reddit", "x", "huggingface", "github", "arxiv"]
 
@@ -83,3 +83,73 @@ class RunRecord(BaseModel):
     llm_enriched: int
     sources: list[SourceStatus]
     log: list[str] = []
+
+
+# ------------------------------------------------------------ trend history
+
+class ScorePoint(BaseModel):
+    run_at: datetime
+    earliness_score: float
+    momentum_score: float
+    combined_score: float
+    mention_count: int = 0
+    total_engagement: int = 0
+
+
+class TrendHistory(BaseModel):
+    trend_id: str
+    title: str
+    points: list[ScorePoint] = []
+    delta_combined: float = 0.0
+    delta_window_hours: float = 0.0
+
+
+class AcceleratingTrend(BaseModel):
+    id: str
+    title: str
+    category: str
+    combined_score: float
+    previous_combined: float
+    delta_combined: float
+    delta_window_hours: float
+    source_platforms: list[str] = []
+    points: list[ScorePoint] = []
+
+
+class AcceleratingResponse(BaseModel):
+    items: list[AcceleratingTrend]
+
+
+# ------------------------------------------------------------ email digest
+
+Cadence = Literal["daily", "weekly"]
+
+
+class SubscribeRequest(BaseModel):
+    email: EmailStr
+    cadence: Cadence = "daily"
+
+
+class Subscriber(BaseModel):
+    email: EmailStr
+    cadence: Cadence
+    confirmed: bool = True
+    created_at: datetime
+
+
+class SubscribeResponse(BaseModel):
+    ok: bool
+    message: str
+    cadence: Cadence
+
+
+class UnsubscribeResponse(BaseModel):
+    ok: bool
+    message: str
+
+
+class DigestResult(BaseModel):
+    accepted: bool
+    cadence: Cadence
+    recipients: int
+    message: str

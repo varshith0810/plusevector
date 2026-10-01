@@ -15,7 +15,7 @@ import httpx
 
 from lib.dates import hours_since, utcnow
 from lib import llm
-from lib.db import meta_cache_col, raw_items_col, runs_col, trends_col
+from lib.db import history_col, meta_cache_col, raw_items_col, runs_col, trends_col
 from lib.keywords import cluster_items, cluster_signature, extract_keywords, top_keywords
 from models.models import PLATFORM_LABELS, SourceRef, SourceStatus
 from routers.sources import ADAPTERS
@@ -255,6 +255,22 @@ async def _upsert_trend(candidate: dict, meta: dict, now, trend_id: str | None =
         {
             "$set": doc,
             "$setOnInsert": {"first_detected_at": now},
+        },
+        upsert=True,
+    )
+    # one immutable score point per trend per run — powers the history chart
+    await history_col.update_one(
+        {"trend_id": trend_id, "run_at": now},
+        {
+            "$set": {
+                "trend_id": trend_id,
+                "run_at": now,
+                "earliness_score": candidate["scores"]["earliness"],
+                "momentum_score": candidate["scores"]["momentum"],
+                "combined_score": candidate["scores"]["combined"],
+                "mention_count": len(merged_seen),
+                "total_engagement": candidate["total_engagement"],
+            }
         },
         upsert=True,
     )

@@ -3,6 +3,8 @@ import { Search } from "lucide-react";
 
 import TrendCard from "../components/TrendCard";
 import SourceHealth from "../components/SourceHealth";
+import AcceleratingPanel from "../components/AcceleratingPanel";
+import SubscribeForm from "../components/SubscribeForm";
 import { SourceFilterPills } from "../components/SourceBadge";
 import { EmptyState, ErrorState, TrendSkeleton } from "../components/States";
 import { usePipelineStatus, useTrends } from "../lib/pipeline-hooks";
@@ -67,6 +69,10 @@ export default function RankedPage() {
       </section>
 
       <aside aria-label="Pipeline telemetry" className="space-y-4 lg:col-span-4">
+        <AcceleratingPanel />
+
+        <SubscribeForm />
+
         <div className="rounded-md border border-line bg-panel p-4">
           <h2 className="font-mono text-[10px] tracking-[0.18em] text-ink-dim">SOURCE HEALTH</h2>
           <p className="mt-1 text-xs text-ink-dim">

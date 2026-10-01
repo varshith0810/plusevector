@@ -7,6 +7,7 @@ import NewestPage from "./pages/NewestPage";
 import PipelinePage from "./pages/PipelinePage";
 import ModelPage from "./pages/ModelPage";
 import TrendDetailPage from "./pages/TrendDetailPage";
+import UnsubscribePage from "./pages/UnsubscribePage";
 import { NavLink } from "react-router-dom";
 
 const NAV_TABS = [
@@ -53,6 +54,7 @@ export default function App() {
           <Route path="/pipeline" element={<PipelinePage />} />
           <Route path="/model" element={<ModelPage />} />
           <Route path="/trends/:id" element={<TrendDetailPage />} />
+          <Route path="/unsubscribe" element={<UnsubscribePage />} />
           <Route path="*" element={<RankedPage />} />
         </Routes>
       </main>

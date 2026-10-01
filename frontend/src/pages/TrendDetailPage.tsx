@@ -6,9 +6,11 @@ import { ArrowLeft, Check, Copy } from "lucide-react";
 import { toast } from "sonner";
 
 import ScoreBars from "../components/ScoreBars";
+import ScoreHistoryChart from "../components/ScoreHistoryChart";
 import { SourceBadge } from "../components/SourceBadge";
 import { ErrorState, TrendSkeleton } from "../components/States";
 import { apiGet } from "../lib/api";
+import { useTrendHistory } from "../lib/pipeline-hooks";
 import { engagementLabel, fmtDateTime, fmtNum, timeAgo } from "../lib/format";
 import type { Trend } from "../lib/types";
 
@@ -20,6 +22,7 @@ export default function TrendDetailPage() {
     queryFn: () => apiGet<Trend>(`/trends/${id}`),
     retry: false,
   });
+  const history = useTrendHistory(id);
 
   if (query.isPending) return <TrendSkeleton />;
   if (query.isError || !query.data)
@@ -150,6 +153,35 @@ export default function TrendDetailPage() {
               WHY IT&apos;S TRENDING
             </h2>
             <p className="mt-2 text-[15px] leading-relaxed text-ink">{trend.why_trending}</p>
+          </section>
+
+          <section aria-labelledby="history-h" className="rounded-md border border-line bg-panel p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="history-h" className="font-mono text-[10px] tracking-[0.18em] text-ink-dim">
+                SCORE HISTORY — HOW THIS TREND IS MOVING
+              </h2>
+              {history.data && history.data.points.length > 1 && (
+                <span
+                  data-testid="history-delta"
+                  className={`rounded-sm px-2 py-0.5 font-mono text-[10px] tabular-nums ${
+                    history.data.delta_combined >= 0
+                      ? "bg-[#062C22] text-accent"
+                      : "bg-[#2B171A] text-danger"
+                  }`}
+                >
+                  {history.data.delta_combined >= 0 ? "+" : ""}
+                  {history.data.delta_combined.toFixed(1)} over{" "}
+                  {history.data.delta_window_hours.toFixed(1)}h
+                </span>
+              )}
+            </div>
+            <div className="mt-3">
+              {history.isPending ? (
+                <div className="h-40 animate-pulse rounded-sm bg-line" aria-hidden />
+              ) : (
+                <ScoreHistoryChart points={history.data?.points ?? []} />
+              )}
+            </div>
           </section>
 
           <section aria-labelledby="sources-h" className="rounded-md border border-line bg-panel p-5">

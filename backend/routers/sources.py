@@ -34,6 +34,16 @@ def _parse_http_date(value: str | None) -> datetime | None:
         return None
 
 
+def _parse_x_time(value: str | None) -> datetime | None:
+    """X returns RFC3339, with or without fractional seconds."""
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).replace(tzinfo=None, microsecond=0)
+    except ValueError:
+        return None
+
+
 async def fetch_reddit(client: httpx.AsyncClient) -> list[dict]:
     items: list[dict] = []
     headers = {"User-Agent": UA, "Accept": "application/json"}
@@ -71,31 +81,34 @@ async def fetch_x(client: httpx.AsyncClient) -> list[dict]:
     resp = await client.get(
         "https://api.twitter.com/2/tweets/search/recent",
         params={
-            "query": "(AI OR LLM OR agents) -is:retweet lang=en",
+            "query": "(AI OR LLM OR \"machine learning\" OR agents) -is:retweet lang:en",
             "max_results": 50,
             "tweet.fields": "public_metrics,created_at,author_id",
+            "expansions": "author_id",
+            "user.fields": "username",
         },
         headers={"Authorization": f"Bearer {token}"},
     )
     resp.raise_for_status()
+    body = resp.json()
     items: list[dict] = []
-    includes = {u["id"]: u for u in resp.json().get("includes", {}).get("users", [])}
-    for t in resp.json().get("data", []):
+    includes = {u["id"]: u for u in body.get("includes", {}).get("users", [])}
+    for t in body.get("data", []):
         metrics = t.get("public_metrics", {})
-        created = t.get("created_at")
-        published = None
-        if created:
-            published = datetime.strptime(created, "%Y-%m-%dT%H:%M:%S.%fZ").replace(microsecond=0)
+        published = _parse_x_time(t.get("created_at"))
         author = includes.get(t.get("author_id", ""), {}).get("username")
+        text = " ".join((t.get("text") or "").split())
+        if not text:
+            continue
         items.append({
             "platform": "x",
             "external_id": f"x_{t.get('id')}",
-            "title": t.get("text", "")[:140],
+            "title": text[:140],
             "url": f"https://x.com/{author or 'i'}/status/{t.get('id')}",
             "author": f"@{author}" if author else None,
             "published_at": published,
             "engagement": int(metrics.get("like_count", 0) + metrics.get("retweet_count", 0)),
-            "snippet": t.get("text", "")[:280],
+            "snippet": text[:280],
         })
     return items
 
