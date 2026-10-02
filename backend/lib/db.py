@@ -1,13 +1,29 @@
-from motor.motor_asyncio import AsyncIOMotorClient
+"""Database connection for local MongoDB or Amazon DocumentDB.
+
+DocumentDB is MongoDB-compatible, so the application data model remains a
+document model while the deployment can stay AWS-native.
+"""
 import os
+
 from dotenv import load_dotenv
+from pymongo import AsyncMongoClient
 
 load_dotenv()
 
-MONGO_URL = os.environ.get("MONGO_URL", "mongodb://localhost:27017")
+DOCDB_URI = os.environ.get("DOCDB_URI") or os.environ.get("MONGO_URL", "mongodb://localhost:27017")
 DB_NAME = os.environ.get("DB_NAME", "pulsevector")
+DOCDB_CA_FILE = os.environ.get("DOCDB_CA_FILE")
 
-_client = AsyncIOMotorClient(MONGO_URL)
+_client_kwargs = {
+    "serverSelectionTimeoutMS": int(os.environ.get("DB_SERVER_SELECTION_TIMEOUT_MS", "10000")),
+    # Amazon DocumentDB recommends disabling retryable writes.
+    "retryWrites": False,
+}
+if DOCDB_CA_FILE:
+    _client_kwargs["tls"] = True
+    _client_kwargs["tlsCAFile"] = DOCDB_CA_FILE
+
+_client = AsyncMongoClient(DOCDB_URI, **_client_kwargs)
 db = _client[DB_NAME]
 
 trends_col = db.trends
