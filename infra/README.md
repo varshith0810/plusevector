@@ -1,85 +1,74 @@
-# PulseVector AWS deployment
+# PulseVector infrastructure
 
-## Service mapping
+## Current production deployment
 
-| Existing capability | AWS target |
+| Capability | Current service |
 |---|---|
-| Emergent universal LLM key / OpenAI | Amazon Bedrock |
-| Emergent managed email / Resend proxy | Amazon SES |
-| MongoDB runtime | Amazon DocumentDB |
-| Motor async driver | PyMongo Async |
-| Emergent cron | Amazon EventBridge Scheduler -> Lambda |
-| Application secrets | AWS Secrets Manager (inject into runtime) |
-| Frontend | Amazon S3 + CloudFront |
-| API runtime | ECS/Fargate or App Runner |
+| API runtime | Render Web Service |
+| Frontend | Render Static Site |
+| LLM enrichment | Amazon Bedrock Runtime |
+| Database | MongoDB Atlas |
+| Email | Amazon SES v2 |
+| Scheduling | FastAPI internal scheduler on the current Render deployment |
+| Source data | Reddit, X, Hugging Face, GitHub, arXiv |
 
-## Bedrock
+The repository intentionally does not contain AWS or database credentials.
 
-The application uses the Bedrock Runtime Converse API for trend enrichment.
-The default model is amazon.nova-micro-v1:0. Give the runtime role permission
-to call the selected model, for example bedrock:Converse.
+## AWS
 
-The AWS Region is configurable with AWS_REGION. Mumbai (ap-south-1) is the
-default in the example environment.
+### Bedrock
 
-## DocumentDB
+The API uses the Bedrock Runtime Converse API. The deployed model is configured with:
 
-DocumentDB is used because PulseVector already has a document-oriented data
-model and its query patterns are MongoDB-compatible. Set:
+- `AWS_REGION=ap-south-1`
+- `BEDROCK_MODEL_ID=google.gemma-3-27b-it`
 
-- DOCDB_URI
-- DB_NAME
-- DOCDB_CA_FILE
+The Render runtime identity should have only the Bedrock actions required by the selected model.
 
-Use the TLS/replica-set connection options supplied by the DocumentDB console,
-including retryWrites=false. Keep the cluster in private subnets and allow
-the application runtime to reach it.
+### SES
 
-Download the AWS global CA bundle from the documented truststore endpoint and
-set DOCDB_CA_FILE to the local file path.
+Set `EMAIL_FROM` to the verified SES sender. Keep the sender and recipient handling on the server. Do not accept AWS credentials from HTTP requests.
 
-## SES
+### IAM
 
-Set EMAIL_FROM to a verified SES email address or domain. The application
-sends one recipient per SES request.
+For the current Render Hobby/free-style deployment, AWS access is supplied through Render secrets. Use a dedicated least-privilege IAM identity rather than personal administrator credentials.
 
-For a new SES account still in the sandbox, recipient addresses also need to be
-verified; request production access before sending to arbitrary subscribers.
+Recommended permissions are limited to the selected Bedrock model invocation and SES sending.
 
-## EventBridge Scheduler
+## MongoDB Atlas
 
-In production set ENABLE_INTERNAL_SCHEDULER=false and RUN_BOOTSTRAP=false.
+The production database is MongoDB Atlas.
 
-Deploy backend/lambda_scheduler.py as a Lambda function with the same
-environment variables and package dependencies.
+Configure:
 
-Create three EventBridge Scheduler schedules targeting that Lambda:
+- `MONGODB_URI`
+- `DB_NAME`
 
-- every 10 minutes with { job: pipeline }
-- every day at 09:00 Asia/Kolkata with { job: digest, cadence: daily }
-- every Monday at 09:00 Asia/Kolkata with { job: digest, cadence: weekly }
+Atlas Network Access must permit the Render service's outbound traffic. Prefer the smallest practical IP allowlist for production; `0.0.0.0/0` should only be used as a temporary connectivity diagnostic.
 
-Give the Scheduler execution role lambda:InvokeFunction on that Lambda.
-Configure retries and, for production, a dead-letter SQS queue.
+## Scheduling
 
-## IAM
+The current Render deployment keeps the application scheduler enabled because the service is deployed on the existing low-cost Render setup.
 
-Keep permissions least-privilege. The runtime role generally needs:
+For a higher-availability production environment, move scheduled work out of the web process into a dedicated worker/cron architecture. The application pipeline is already factored so that the pipeline and digest operations can be invoked independently.
 
-- bedrock:Converse for the selected model
-- ses:SendEmail for digest delivery
-- CloudWatch Logs permissions for application/Lambda logs
+## Render
 
-DocumentDB authentication remains database-level; do not commit the URI or
-passwords to Git.
+The root `render.yaml` defines two services:
 
-## Application runtime
+1. `pulsevector-api` — Python/FastAPI service rooted at `backend/`.
+2. `pulsevector-frontend` — Vite static site rooted at `frontend/`.
 
-The existing FastAPI service can run in ECS/Fargate, App Runner, or another
-long-running container platform. The React/Vite build can be hosted as static
-assets in S3 behind CloudFront.
+The Blueprint also uses service-specific build filters so backend changes do not unnecessarily rebuild the frontend and vice versa.
 
-## Local run
+## Operational checklist
 
-For local development, MongoDB is still supported as a compatibility fallback.
-Use .env.example and your normal AWS credential chain for Bedrock/SES.
+Before production changes:
+
+- Verify `/api/health`.
+- Verify MongoDB Atlas connectivity.
+- Verify Bedrock model invocation.
+- Verify SES sender verification.
+- Check pipeline source health.
+- Confirm frontend `VITE_API_BASE_URL`.
+- Keep all secrets in Render environment variables.
