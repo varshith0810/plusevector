@@ -118,7 +118,7 @@ See [docs/development.md](docs/development.md) for verification commands.
 
 ## Production deployment
 
-Render uses the root `render.yaml` Blueprint with separate API and static frontend services. Each service has its own `rootDir`, so build/start paths remain isolated in the monorepo. citeturn0search0turn0search1
+Render uses the root `render.yaml` Blueprint with separate API and static frontend services. Each service has its own `rootDir`, keeping build and runtime configuration isolated in the monorepo.
 
 Production secrets belong in Render environment variables. Never commit AWS credentials or MongoDB connection strings.
 
