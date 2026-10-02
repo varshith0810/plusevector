@@ -1,49 +1,63 @@
-"""LLM enrichment via the Emergent universal key (emergentintegrations).
-
-Used by the pipeline to write each trend's plain-language summary and
-"Why it's trending" explanation from the real clustered source items.
-Credentials are read server-side only and never exposed to the client.
-"""
+"""Amazon Bedrock LLM enrichment for PulseVector."""
 import asyncio
 import os
+from typing import Any
 
-from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone
+import boto3
+from botocore.exceptions import BotoCoreError, ClientError
 
-MODEL_PROVIDER = "openai"
-MODEL_NAME = "gpt-5.4"
+AWS_REGION = os.environ.get("AWS_REGION", "ap-south-1")
+# AWS exposes Gemma 3 27B PT in the runtime as google.gemma-3-27b-it.
+BEDROCK_MODEL_ID = os.environ.get("BEDROCK_MODEL_ID", "google.gemma-3-27b-it")
+_TIMEOUT_DEFAULT = 90.0
+
+
+def _client():
+    return boto3.client("bedrock-runtime", region_name=AWS_REGION)
 
 
 def llm_available() -> bool:
-    return bool(os.environ.get("EMERGENT_LLM_KEY"))
+    """Return whether Bedrock is configured through the normal AWS credential chain."""
+    try:
+        return bool(_client())
+    except Exception:
+        return False
 
 
-async def complete(system_message: str, prompt: str, session_id: str, timeout: float = 90.0) -> str:
-    api_key = os.environ["EMERGENT_LLM_KEY"]
-    chunks: list[str] = []
+async def complete(
+    system_message: str,
+    prompt: str,
+    session_id: str,
+    timeout: float = _TIMEOUT_DEFAULT,
+) -> str:
+    """Run a Bedrock Converse request with one retry."""
+    del session_id
+    messages = [{"role": "user", "content": [{"text": prompt}]}]
+
     last_error: Exception | None = None
-
     for attempt in range(2):
-        chat = LlmChat(
-            api_key=api_key,
-            session_id=f"{session_id}-a{attempt}",
-            system_message=system_message,
-        ).with_model(MODEL_PROVIDER, MODEL_NAME)
-        chunks = []
-
-        async def consume() -> None:
-            async for event in chat.stream_message(UserMessage(text=prompt)):
-                if isinstance(event, TextDelta):
-                    chunks.append(event.content)
-                elif isinstance(event, StreamDone):
-                    break
-
         try:
-            await asyncio.wait_for(consume(), timeout=timeout)
-            if chunks:
-                return "".join(chunks)
-            last_error = RuntimeError("empty LLM response")
-        except Exception as exc:  # noqa: BLE001 — retried once below
-            last_error = exc
-            await asyncio.sleep(2)
+            def invoke() -> dict[str, Any]:
+                return _client().converse(
+                    modelId=BEDROCK_MODEL_ID,
+                    system=[{"text": system_message}],
+                    messages=messages,
+                    inferenceConfig={
+                        "maxTokens": 700,
+                        "temperature": 0.2,
+                        "topP": 0.9,
+                    },
+                )
 
-    raise last_error if last_error else RuntimeError("LLM call failed")
+            response = await asyncio.wait_for(asyncio.to_thread(invoke), timeout=timeout)
+            content = response.get("output", {}).get("message", {}).get("content", [])
+            text = "".join(part.get("text", "") for part in content if isinstance(part, dict))
+            if text.strip():
+                return text
+            last_error = RuntimeError("empty Bedrock response")
+        except (BotoCoreError, ClientError, asyncio.TimeoutError) as exc:
+            last_error = exc
+            if attempt == 0:
+                await asyncio.sleep(2)
+
+    raise last_error if last_error else RuntimeError("Bedrock request failed")

@@ -1,9 +1,5 @@
-"""Emergent-managed email sending (Resend proxy) with the mandatory guardrail gate.
-
-Recipients always come from server-side subscriber records and bodies always come
-from the server-side templates in routers/digest.py — callers never supply a
-recipient, subject or HTML body (G4).
-"""
+"""Amazon SES email sender with the existing safety guardrails."""
+import asyncio
 import ipaddress
 import logging
 import os
@@ -11,30 +7,42 @@ import re
 from html.parser import HTMLParser
 from urllib.parse import urlparse
 
-import httpx
-from dotenv import load_dotenv
+import boto3
+from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import HTTPException
 
-load_dotenv()
 logger = logging.getLogger(__name__)
 
-# Emergent managed email proxy. This is a CONSTANT — never read it from
-# os.environ, so it survives deployment.
-EMAIL_BASE_URL = "https://integrations.emergentagent.com"
-EMAIL_KEY = os.environ.get("EMERGENT_EMAIL_KEY", "")
+AWS_REGION = os.environ.get("AWS_REGION", "ap-south-1")
+EMAIL_FROM = os.environ.get("EMAIL_FROM", "").strip()
 EMAIL_FROM_NAME = os.environ.get("EMAIL_FROM_NAME", "PulseVector")
 EMAIL_REPLY_TO = os.environ.get("EMAIL_REPLY_TO")
 
 
+def _ses():
+    return boto3.client("sesv2", region_name=AWS_REGION)
+
+
 def email_enabled() -> bool:
-    return bool(EMAIL_KEY)
+    return bool(EMAIL_FROM)
 
 
 _SHORTENERS = ("bit.ly", "tinyurl.com", "t.co", "is.gd", "cutt.ly", "goo.gl", "rebrand.ly")
-_CRED_ASK = ("reply with your password", "reply with the code", "send your password", "cvv",
-             "send us your password", "enter your password below", "confirm your card number",
-             "your full card number", "seed phrase", "recovery phrase", "verify your card",
-             "social security number", "confirm your bank details")
+_CRED_ASK = (
+    "reply with your password",
+    "reply with the code",
+    "send your password",
+    "cvv",
+    "send us your password",
+    "enter your password below",
+    "confirm your card number",
+    "your full card number",
+    "seed phrase",
+    "recovery phrase",
+    "verify your card",
+    "social security number",
+    "confirm your bank details",
+)
 _HOSTISH = re.compile(r"\b(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,})", re.I)
 
 
@@ -77,7 +85,6 @@ class _EmailScan(HTMLParser):
 
 
 def _assert_safe_email(subject: str, html: str) -> None:
-    """Structural G2 + G3 gate. Never weaken, wrap in try/except, or delete."""
     scan = _EmailScan()
     scan.feed(html)
     if scan.tags & {"form", "input", "textarea", "select"}:
@@ -105,23 +112,26 @@ def _assert_safe_email(subject: str, html: str) -> None:
 
 
 async def send_email(*, to: str, subject: str, html: str, reply_to: str | None = None) -> str | None:
-    """Internal helper. `html` comes from a server-side template, never request input (G4)."""
     _assert_safe_email(subject, html)
-    payload = {"to": [to], "subject": subject, "html": html, "from_name": EMAIL_FROM_NAME}
+    if not EMAIL_FROM:
+        raise HTTPException(status_code=503, detail="Email sender is not configured")
+
+    request = {
+        "FromEmailAddress": EMAIL_FROM,
+        "Destination": {"ToAddresses": [to]},
+        "Content": {
+            "Simple": {
+                "Subject": {"Data": subject, "Charset": "UTF-8"},
+                "Body": {"Html": {"Data": html, "Charset": "UTF-8"}},
+            }
+        },
+    }
     if reply_to or EMAIL_REPLY_TO:
-        payload["contact_email"] = reply_to or EMAIL_REPLY_TO
+        request["ReplyToAddresses"] = [reply_to or EMAIL_REPLY_TO]
+
     try:
-        async with httpx.AsyncClient(timeout=30) as client:
-            resp = await client.post(
-                f"{EMAIL_BASE_URL}/api/v1/email/send",
-                headers={"X-Email-Key": EMAIL_KEY},
-                json=payload,
-            )
-        resp.raise_for_status()
-        return resp.json().get("id")
-    except httpx.HTTPStatusError as e:
-        logger.error(f"Email send failed: {e.response.status_code} {e.response.text}")
-        raise HTTPException(status_code=502, detail="Failed to send email")
-    except Exception as e:  # noqa: BLE001
-        logger.error(f"Email send error: {e}")
-        raise HTTPException(status_code=500, detail="Failed to send email")
+        response = await asyncio.to_thread(_ses().send_email, **request)
+        return response.get("MessageId")
+    except (ClientError, BotoCoreError) as exc:
+        logger.error("SES send failed: %s", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="Failed to send email") from exc

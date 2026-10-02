@@ -1,8 +1,23 @@
+import os
 import uuid
 
 import httpx
 
 BASE_URL = "http://localhost:8001"
+
+
+def _load_secret():
+    value = os.environ.get("UNSUBSCRIBE_SECRET")
+    if value:
+        return value
+    try:
+        with open("/app/backend/.env") as f:
+            for line in f:
+                if line.startswith("WEBHOOK_CRON_SECRET="):
+                    return line.strip().split("=", 1)[1]
+    except FileNotFoundError:
+        pass
+    raise AssertionError("WEBHOOK_CRON_SECRET not configured")
 
 
 def test_subscribe_valid_email_persists_subscriber():
@@ -18,20 +33,10 @@ def test_subscribe_valid_email_persists_subscriber():
         assert body.get("ok") is True
         assert body.get("cadence") == "weekly"
 
-        # cleanup via unsubscribe using the same mechanism the app exposes
-        # (token computed the same way the app would, to leave no residue)
         import hashlib
         import hmac
-        import os
 
-        secret = None
-        env_path = "/app/backend/.env"
-        with open(env_path) as f:
-            for line in f:
-                if line.startswith("WEBHOOK_CRON_SECRET="):
-                    secret = line.strip().split("=", 1)[1]
-                    break
-        assert secret, "WEBHOOK_CRON_SECRET not found in backend/.env"
+        secret = _load_secret()
         token = hmac.new(
             secret.encode(), email.lower().encode(), hashlib.sha256
         ).hexdigest()[:32]

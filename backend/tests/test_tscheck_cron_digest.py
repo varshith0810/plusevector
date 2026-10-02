@@ -1,3 +1,4 @@
+import os
 import uuid
 
 import httpx
@@ -6,11 +7,17 @@ BASE_URL = "http://localhost:8001"
 
 
 def _load_secret():
-    with open("/app/backend/.env") as f:
-        for line in f:
-            if line.startswith("WEBHOOK_CRON_SECRET="):
-                return line.strip().split("=", 1)[1]
-    raise AssertionError("WEBHOOK_CRON_SECRET not found")
+    value = os.environ.get("CRON_SECRET")
+    if value:
+        return value
+    try:
+        with open("/app/backend/.env") as f:
+            for line in f:
+                if line.startswith("WEBHOOK_CRON_SECRET="):
+                    return line.strip().split("=", 1)[1]
+    except FileNotFoundError:
+        pass
+    raise AssertionError("WEBHOOK_CRON_SECRET not configured")
 
 
 def test_cron_digest_daily_no_auth_rejected():

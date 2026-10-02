@@ -1,11 +1,10 @@
-import { usePipelineStatus, useRefreshPipeline } from "../lib/pipeline-hooks";
+import { usePipelineStatus } from "../lib/pipeline-hooks";
 import SourceHealth from "../components/SourceHealth";
 import { fmtDateTime, fmtNum } from "../lib/format";
-import { RefreshCw, Timer } from "lucide-react";
+import { Timer } from "lucide-react";
 
 export default function PipelinePage() {
   const statusQuery = usePipelineStatus();
-  const refresh = useRefreshPipeline();
   const status = statusQuery.data;
 
   return (
@@ -28,16 +27,7 @@ export default function PipelinePage() {
                 {fmtNum(status?.item_count ?? 0)} RAW SIGNALS
               </p>
             </div>
-            <button
-              type="button"
-              data-testid="btn-refresh-pipeline-console"
-              onClick={() => refresh.mutate()}
-              disabled={refresh.isPending || status?.running}
-              className="flex items-center gap-2 rounded-sm border border-accent/50 bg-[#062C22] px-4 py-2 font-mono text-xs tracking-[0.14em] text-accent transition-colors hover:bg-[#0A3D30] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <RefreshCw size={14} className={refresh.isPending || status?.running ? "animate-spin" : undefined} aria-hidden />
-              {status?.running ? "PIPELINE RUNNING…" : "REFRESH NOW"}
-            </button>
+
           </div>
 
           <div className="mt-4 flex items-center gap-2 rounded-sm border border-line2 bg-page/60 px-3 py-2 font-mono text-[10px] text-ink-mid">

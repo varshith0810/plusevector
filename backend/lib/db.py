@@ -1,13 +1,23 @@
-from motor.motor_asyncio import AsyncIOMotorClient
+"""MongoDB Atlas database connection for PulseVector."""
 import os
+
 from dotenv import load_dotenv
+from pymongo import AsyncMongoClient
 
 load_dotenv()
 
-MONGO_URL = os.environ.get("MONGO_URL", "mongodb://localhost:27017")
+MONGODB_URI = os.environ.get("MONGODB_URI") or os.environ.get(
+    "MONGO_URL", "mongodb://localhost:27017"
+)
 DB_NAME = os.environ.get("DB_NAME", "pulsevector")
 
-_client = AsyncIOMotorClient(MONGO_URL)
+_client_kwargs = {
+    "serverSelectionTimeoutMS": int(
+        os.environ.get("DB_SERVER_SELECTION_TIMEOUT_MS", "10000")
+    ),
+}
+
+_client = AsyncMongoClient(MONGODB_URI, **_client_kwargs)
 db = _client[DB_NAME]
 
 trends_col = db.trends

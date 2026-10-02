@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { usePipelineStatus, useRefreshPipeline } from "../lib/pipeline-hooks";
+import { usePipelineStatus } from "../lib/pipeline-hooks";
 import { fmtNum } from "../lib/format";
-import { RefreshCw } from "lucide-react";
 
 function useClock() {
   const [now, setNow] = useState(() => new Date());
@@ -15,7 +14,6 @@ function useClock() {
 export default function HeaderBar() {
   const now = useClock();
   const { data: status } = usePipelineStatus();
-  const refresh = useRefreshPipeline();
 
   const interval = status?.auto_interval_seconds ?? 600;
   const nextRunAt = status?.next_run_at ? new Date(status.next_run_at).getTime() : null;
@@ -27,8 +25,8 @@ export default function HeaderBar() {
         : 0;
   const secondsLeft = nextRunAt ? Math.max(0, Math.floor((nextRunAt - now.getTime()) / 1000)) : null;
 
-  const badgeState = refresh.isPending || status?.running
-    ? { label: refresh.isPending ? "DISPATCHING" : "CRAWLING", cls: "border-accent2/60 text-accent2 bg-[#0A1B2A]" }
+  const badgeState = status?.running
+    ? { label: "CRAWLING", cls: "border-accent2/60 text-accent2 bg-[#0A1B2A]" }
     : { label: "SYNCED", cls: "border-accent/50 text-accent bg-[#062C22]" };
 
   return (
@@ -80,16 +78,7 @@ export default function HeaderBar() {
             </p>
           </div>
 
-          <button
-            type="button"
-            data-testid="btn-refresh-pipeline"
-            onClick={() => refresh.mutate()}
-            disabled={refresh.isPending || status?.running}
-            className="flex items-center gap-2 rounded-sm border border-line2 bg-card px-3 py-1.5 font-mono text-[11px] tracking-[0.14em] text-ink transition-colors hover:border-accent/60 hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <RefreshCw size={13} className={refresh.isPending || status?.running ? "animate-spin" : undefined} aria-hidden />
-            REFRESH NOW
-          </button>
+
         </div>
       </div>
     </header>

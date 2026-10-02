@@ -1,6 +1,3 @@
-import { RefreshCw } from "lucide-react";
-
-import { useRefreshPipeline } from "../lib/pipeline-hooks";
 
 export function TrendSkeleton() {
   return (
@@ -23,7 +20,6 @@ export function TrendSkeleton() {
 }
 
 export function EmptyState({ message }: { message: string }) {
-  const refresh = useRefreshPipeline();
   return (
     <div
       data-testid="empty-state"
@@ -33,18 +29,9 @@ export function EmptyState({ message }: { message: string }) {
       <p className="font-heading text-base font-bold text-ink">{message}</p>
       <p className="max-w-md text-sm text-ink-dim">
         The pipeline may still be ingesting public sources. Trends appear here as soon as the first
-        run completes — or trigger one now.
+        scheduled run completes.
       </p>
-      <button
-        type="button"
-        data-testid="empty-state-refresh-button"
-        onClick={() => refresh.mutate()}
-        disabled={refresh.isPending}
-        className="flex items-center gap-2 rounded-sm border border-accent/50 bg-[#062C22] px-3 py-1.5 font-mono text-[11px] tracking-[0.14em] text-accent transition-colors hover:bg-[#0A3D30] disabled:opacity-50"
-      >
-        <RefreshCw size={13} className={refresh.isPending ? "animate-spin" : undefined} aria-hidden />
-        RUN PIPELINE NOW
-      </button>
+
     </div>
   );
 }
