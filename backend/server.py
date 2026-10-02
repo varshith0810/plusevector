@@ -109,14 +109,6 @@ async def lifespan(app: FastAPI):
             await asyncio.gather(*tasks, return_exceptions=True)
 
 
-ENVIRONMENT = os.environ.get("ENVIRONMENT", "development").lower()
-ENABLE_API_DOCS = os.environ.get("ENABLE_API_DOCS", "false").lower() == "true"
-CORS_ORIGINS = [
-    origin.strip()
-    for origin in os.environ.get("CORS_ORIGINS", "http://localhost:3000").split(",")
-    if origin.strip() and origin.strip() != "*"
-]
-
 app = FastAPI(
     title="PulseVector — Emerging AI & Tech Signals Radar",
     docs_url="/docs" if ENABLE_API_DOCS else None,
