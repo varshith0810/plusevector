@@ -53,13 +53,16 @@ def _render_digest(trends: list[dict], cadence: str, email: str) -> tuple[str, s
             f'<a href="{detail}" style="color:#0b1220;text-decoration:none">{escape(str(t.get("title", "")))}</a></div>'
             f'<div style="font:400 14px/1.6 Arial,sans-serif;color:#44505f">{escape(str(t.get("summary", "")))}</div>'
             f'<div style="font:400 13px/1.6 Arial,sans-serif;color:#5b6675;margin-top:8px">'
-            f'<strong style="color:#0f766e">Why it\'s trending:</strong> {escape(str(t.get("why_trending", "")))}</div>'
+            f"<strong style="color:#0f766e">Why it's trending:</strong> "
+            f'{escape(str(t.get("why_trending", "")))}</div>'
             f'<div style="font:400 12px Arial,sans-serif;color:#8a93a0;margin-top:8px">Sources: {platforms}'
             f' &middot; <a href="{detail}" style="color:#0f766e">Open dossier</a></div>'
             f"</td></tr>"
         )
 
     unsub = f"{APP_URL}/unsubscribe?email={quote(email)}&token={unsubscribe_token(email)}"
+    row_table = "".join(rows)
+
     html = (
         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
         f'style="background:#f4f6f9;padding:24px 0"><tr><td align="center">'
@@ -70,7 +73,7 @@ def _render_digest(trends: list[dict], cadence: str, email: str) -> tuple[str, s
         f'<tr><td style="font:400 13px Arial,sans-serif;color:#5b6675;padding-top:4px">'
         f'Your {escape(cadence)} radar of emerging AI &amp; technology trends, ranked by '
         f'earliness and momentum.</td></tr>'
-        f"<tr><td><table role="presentation" width="100%">{''.join(rows)}</table></td></tr>"
+        f'<tr><td><table role="presentation" width="100%">{row_table}</table></td></tr>'
         f'<tr><td style="padding-top:20px">'
         f'<a href="{APP_URL}/" style="background:#0f766e;color:#ffffff;font:600 14px Arial,sans-serif;'
         f'padding:11px 18px;border-radius:6px;text-decoration:none;display:inline-block">'
