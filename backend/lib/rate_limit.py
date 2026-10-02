@@ -57,7 +57,8 @@ def enforce_email_rate_limit(
     ip_key = _client_key(request)
     key = f"subscribe-email:{ip_key}:{email.lower()}"
     with _LOCK:
-        bucket = _BUCKETS[key]
+        bucket = _BUCKETS.setdefault(key, deque())
+        _BUCKETS.move_to_end(key)
         cutoff = now - window_seconds
         while bucket and bucket[0] <= cutoff:
             bucket.popleft()
@@ -68,3 +69,5 @@ def enforce_email_rate_limit(
                 headers={"Retry-After": str(max(1, window_seconds))},
             )
         bucket.append(now)
+        if len(_BUCKETS) > _MAX_KEYS:
+            _BUCKETS.popitem(last=False)
