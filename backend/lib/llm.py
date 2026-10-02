@@ -7,7 +7,8 @@ import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
 AWS_REGION = os.environ.get("AWS_REGION", "ap-south-1")
-BEDROCK_MODEL_ID = os.environ.get("BEDROCK_MODEL_ID", "amazon.nova-micro-v1:0")
+# AWS exposes Gemma 3 27B PT in the runtime as google.gemma-3-27b-it.
+BEDROCK_MODEL_ID = os.environ.get("BEDROCK_MODEL_ID", "google.gemma-3-27b-it")
 _TIMEOUT_DEFAULT = 90.0
 
 
@@ -29,11 +30,7 @@ async def complete(
     session_id: str,
     timeout: float = _TIMEOUT_DEFAULT,
 ) -> str:
-    """Run a Bedrock Converse request with one retry.
-
-    The session_id is retained in the signature for compatibility with the old
-    integration; Bedrock Converse is stateless unless prior messages are sent.
-    """
+    """Run a Bedrock Converse request with one retry."""
     del session_id
     messages = [{"role": "user", "content": [{"text": prompt}]}]
 
