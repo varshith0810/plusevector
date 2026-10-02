@@ -6,7 +6,6 @@ and never from caller input (G4).
 import hashlib
 import hmac
 import os
-import secrets
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
@@ -37,7 +36,7 @@ async def subscribe(request: Request, payload: SubscribeRequest) -> SubscribeRes
         {"email": email},
         {
             "$set": {"email": email, "cadence": payload.cadence, "confirmed": True, "updated_at": now},
-            "$setOnInsert": {"created_at": now, "token": secrets.token_hex(8)},
+            "$setOnInsert": {"created_at": now},
         },
         upsert=True,
     )
