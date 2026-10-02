@@ -1,14 +1,46 @@
+# Environment and credentials
 .env
 .env.*
 *.env
+!.env.example
 credentials.json
 *.pem
 *.key
+*.p12
+*.pfx
 .credentials
+
+# Python
 __pycache__/
 *.py[cod]
-frontend/node_modules/
-dist/
-build/
+*.so
 .venv/
 venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node
+frontend/node_modules/
+node_modules/
+frontend/dist/
+dist/
+build/
+.vite/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Generated artifacts
+coverage/
+htmlcov/
+test_reports/
+*.log
+
+# Local databases / caches
+*.db
+*.sqlite
+.cache/
