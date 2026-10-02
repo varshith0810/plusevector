@@ -7,7 +7,7 @@ BASE_URL = "http://localhost:8001"
 
 
 def _load_secret():
-    value = os.environ.get("WEBHOOK_CRON_SECRET")
+    value = os.environ.get("CRON_SECRET")
     if value:
         return value
     try:
