@@ -25,6 +25,22 @@ class SourceRef(BaseModel):
     external_id: str = ""
 
 
+class EnrichmentMeta(BaseModel):
+    title: str = Field(min_length=1, max_length=80)
+    category: Literal[
+        "LLM & Reasoning",
+        "Agents & Tooling",
+        "Open Models",
+        "Hardware & Infra",
+        "Research",
+        "Developer Tools",
+        "AI Policy & Society",
+        "AI & Technology",
+    ]
+    summary: str = Field(min_length=1, max_length=260)
+    why_trending: str = Field(min_length=1, max_length=560)
+
+
 class Trend(BaseModel):
     id: str
     title: str
