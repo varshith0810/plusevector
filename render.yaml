@@ -9,6 +9,10 @@ services:
     startCommand: uvicorn server:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     autoDeployTrigger: commit
+    buildFilter:
+      paths:
+        - backend/**
+        - render.yaml
     envVars:
       - key: AWS_REGION
         value: ap-south-1
@@ -22,6 +26,8 @@ services:
         value: varshith2026@gmail.com
       - key: EMAIL_FROM_NAME
         value: PulseVector
+      - key: EMAIL_REPLY_TO
+        sync: false
       - key: ENABLE_INTERNAL_SCHEDULER
         value: "true"
       - key: RUN_BOOTSTRAP
@@ -29,15 +35,17 @@ services:
       - key: AUTO_INTERVAL_SECONDS
         value: "600"
       - key: CORS_ORIGINS
-        value: "*"
+        value: https://pulsevector-frontend.onrender.com
       - key: PUBLIC_APP_URL
-        sync: false
+        value: https://pulsevector-frontend.onrender.com
       - key: AWS_ACCESS_KEY_ID
         sync: false
       - key: AWS_SECRET_ACCESS_KEY
         sync: false
+      - key: WEBHOOK_CRON_SECRET
+        sync: false
       - key: X_BEARER_TOKEN
-        value: ""
+        sync: false
 
   - type: web
     name: pulsevector-frontend
@@ -46,6 +54,10 @@ services:
     buildCommand: yarn install --frozen-lockfile && yarn build
     staticPublishPath: dist
     autoDeployTrigger: commit
+    buildFilter:
+      paths:
+        - frontend/**
+        - render.yaml
     envVars:
       - key: VITE_API_BASE_URL
         sync: false
