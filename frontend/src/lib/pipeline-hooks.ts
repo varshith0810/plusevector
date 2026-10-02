@@ -7,7 +7,6 @@ import type {
   AcceleratingResponse,
   Cadence,
   PipelineStatus,
-  RefreshResponse,
   SubscribeResponse,
   TrendHistory,
   TrendListResponse,
@@ -36,23 +35,6 @@ export function usePipelineStatus() {
   }, [query.data?.running, queryClient]);
 
   return query;
-}
-
-/** Manual "Refresh now" trigger shared by the header and pipeline console. */
-export function useRefreshPipeline() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => apiPost<RefreshResponse>("/refresh"),
-    onSuccess: (data) => {
-      if (data.started) {
-        toast.success("Pipeline run started — ingesting all sources");
-        void queryClient.invalidateQueries({ queryKey: ["status"] });
-      } else {
-        toast.info(data.message);
-      }
-    },
-    onError: (error) => toast.error(`Refresh failed: ${error.message}`),
-  });
 }
 
 export function useTrends(source: string | null) {
