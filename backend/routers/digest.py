@@ -4,7 +4,6 @@ Recipients come from server-side subscriber records and the HTML comes from the
 server-side template below — never from caller input.
 """
 import asyncio
-import hmac
 import logging
 import os
 from html import escape
@@ -12,7 +11,9 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
 
+from lib.auth import require_bearer_secret
 from lib.dates import utcnow
+from lib.rate_limit import enforce_rate_limit
 from lib.db import digest_runs_col, subscribers_col, trends_col
 from lib.email_sender import EMAIL_FROM_NAME, email_enabled, send_email
 from models.models import DigestResult
@@ -27,13 +28,7 @@ TOP_N = 6
 
 
 def _require_cron_auth(authorization: str | None) -> None:
-    secret = os.environ.get("WEBHOOK_CRON_SECRET", "")
-    if not secret:
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    if not hmac.compare_digest(authorization.removeprefix("Bearer "), secret):
-        raise HTTPException(status_code=401, detail="Unauthorized")
+    require_bearer_secret(authorization, env_name="CRON_SECRET", missing_status=503)
 
 
 def _render_digest(trends: list[dict], cadence: str, email: str) -> tuple[str, str]:
@@ -142,11 +137,10 @@ async def _handle_cron(
     webhook_id: str | None,
 ) -> DigestResult:
     _require_cron_auth(authorization)
-    try:
-        envelope = await request.json()
-    except Exception:
-        envelope = {}
-    run_id = webhook_id or envelope.get("run_id") or f"{cadence}-{utcnow().isoformat()}"
+    enforce_rate_limit(request, name=f"cron-{cadence}", limit=6, window_seconds=300)
+    if webhook_id and len(webhook_id) > 128:
+        raise HTTPException(status_code=400, detail="Webhook id is too long")
+    run_id = webhook_id or f"{cadence}-{utcnow().isoformat()}"
 
     existing = await digest_runs_col.find_one({"run_id": run_id})
     if existing:
