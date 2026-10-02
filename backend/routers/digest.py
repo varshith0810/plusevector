@@ -1,8 +1,7 @@
 """Email digest: cron-triggered daily/weekly top-trends email.
 
-Recipients come from the subscribers collection and the HTML comes from the
-server-side template below — never from caller input (G4). The cron endpoint
-acks immediately and does the sending in a background task.
+Recipients come from server-side subscriber records and the HTML comes from the
+server-side template below — never from caller input.
 """
 import asyncio
 import hmac
@@ -23,7 +22,7 @@ from routers.trends import SORT_KEYS_RANKED
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
-APP_URL = (os.environ.get("PUBLIC_APP_URL") or "https://build-hub-1053.preview.emergentagent.com").rstrip("/")
+APP_URL = (os.environ.get("PUBLIC_APP_URL") or "http://localhost:3000").rstrip("/")
 TOP_N = 6
 
 
@@ -38,8 +37,6 @@ def _require_cron_auth(authorization: str | None) -> None:
 
 
 def _render_digest(trends: list[dict], cadence: str, email: str) -> tuple[str, str]:
-    """Server-side template. All interpolation is escaped; every link is an
-    absolute https URL on this app's own domain (G3)."""
     window = "today" if cadence == "daily" else "this week"
     subject = f"{EMAIL_FROM_NAME}: top emerging AI & tech trends {window}"
 
@@ -73,7 +70,7 @@ def _render_digest(trends: list[dict], cadence: str, email: str) -> tuple[str, s
         f'<tr><td style="font:400 13px Arial,sans-serif;color:#5b6675;padding-top:4px">'
         f'Your {escape(cadence)} radar of emerging AI &amp; technology trends, ranked by '
         f'earliness and momentum.</td></tr>'
-        f"<tr><td><table role=\"presentation\" width=\"100%\">{''.join(rows)}</table></td></tr>"
+        f"<tr><td><table role="presentation" width="100%">{''.join(rows)}</table></td></tr>"
         f'<tr><td style="padding-top:20px">'
         f'<a href="{APP_URL}/" style="background:#0f766e;color:#ffffff;font:600 14px Arial,sans-serif;'
         f'padding:11px 18px;border-radius:6px;text-decoration:none;display:inline-block">'
@@ -89,7 +86,6 @@ def _render_digest(trends: list[dict], cadence: str, email: str) -> tuple[str, s
 
 
 async def _send_digest(cadence: str, run_id: str) -> None:
-    """Background worker: fetch top trends once, then fan out per subscriber."""
     try:
         trends = await trends_col.find({}, {"_id": 0}).sort(SORT_KEYS_RANKED).limit(TOP_N).to_list(TOP_N)
         if not trends:
@@ -106,17 +102,16 @@ async def _send_digest(cadence: str, run_id: str) -> None:
                 subject, html = _render_digest(trends, cadence, sub["email"])
                 await send_email(to=sub["email"], subject=subject, html=html)
                 sent += 1
-            except Exception as exc:  # noqa: BLE001 — one bad address must not stop the batch
+            except Exception as exc:
                 failed += 1
-                logger.error(f"Digest send failed for a subscriber: {type(exc).__name__}")
+                logger.error("Digest send failed: %s", type(exc).__name__)
             await asyncio.sleep(0.2)
         await digest_runs_col.update_one(
             {"run_id": run_id},
             {"$set": {"status": "done", "sent": sent, "failed": failed, "finished_at": utcnow()}},
         )
-        logger.info(f"Digest '{cadence}' complete: {sent} sent, {failed} failed")
-    except Exception as exc:  # noqa: BLE001
-        logger.error(f"Digest run failed: {exc}")
+    except Exception:
+        logger.exception("Digest run failed")
         await digest_runs_col.update_one(
             {"run_id": run_id}, {"$set": {"status": "error", "finished_at": utcnow()}}
         )
@@ -124,11 +119,10 @@ async def _send_digest(cadence: str, run_id: str) -> None:
 
 async def _handle_cron(cadence: str, request: Request, background: BackgroundTasks,
                        authorization: str | None, webhook_id: str | None) -> DigestResult:
-    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
     _require_cron_auth(authorization)
     try:
         envelope = await request.json()
-    except Exception:  # noqa: BLE001 — empty body is acceptable
+    except Exception:
         envelope = {}
     run_id = webhook_id or envelope.get("run_id") or f"{cadence}-{utcnow().isoformat()}"
 
@@ -147,7 +141,7 @@ async def _handle_cron(cadence: str, request: Request, background: BackgroundTas
             {"run_id": run_id}, {"$set": {"status": "skipped-email-disabled"}}
         )
         return DigestResult(accepted=True, cadence=cadence, recipients=recipients,
-                            message="Email key not configured; nothing sent")
+                            message="SES sender not configured; nothing sent")
 
     background.add_task(_send_digest, cadence, run_id)
     return DigestResult(accepted=True, cadence=cadence, recipients=recipients,
@@ -161,7 +155,6 @@ async def cron_digest_daily(
     authorization: str | None = Header(default=None),
     x_webhook_id: str | None = Header(default=None),
 ) -> DigestResult:
-    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
     return await _handle_cron("daily", request, background, authorization, x_webhook_id)
 
 
@@ -172,5 +165,4 @@ async def cron_digest_weekly(
     authorization: str | None = Header(default=None),
     x_webhook_id: str | None = Header(default=None),
 ) -> DigestResult:
-    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
     return await _handle_cron("weekly", request, background, authorization, x_webhook_id)
