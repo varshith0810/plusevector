@@ -55,7 +55,7 @@ async def complete(
             if text.strip():
                 return text
             last_error = RuntimeError("empty Bedrock response")
-        except (BotoCoreError, ClientError, asyncio.TimeoutError, Exception) as exc:
+        except (BotoCoreError, ClientError, asyncio.TimeoutError) as exc:
             last_error = exc
             if attempt == 0:
                 await asyncio.sleep(2)
