@@ -10,7 +10,6 @@ from fastapi import APIRouter, FastAPI, HTTPException  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
 from lib.db import db, digest_runs_col, history_col, raw_items_col, runs_col, subscribers_col, trends_col  # noqa: E402
-from models.models import PLATFORMS  # noqa: E402
 from routers import digest, pipeline, refresh, subscribers, trends  # noqa: E402
 
 api_router = APIRouter(prefix="/api")
