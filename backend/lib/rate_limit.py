@@ -4,12 +4,13 @@ This is defense-in-depth for the current single-instance Render deployment.
 For multi-instance production, enforce equivalent limits at the edge as well.
 """
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, deque
 from threading import Lock
 
 from fastapi import HTTPException, Request
 
-_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
+_BUCKETS: OrderedDict[str, deque[float]] = OrderedDict()
+_MAX_KEYS = 10_000
 _LOCK = Lock()
 
 
@@ -29,7 +30,8 @@ def enforce_rate_limit(
     now = time.monotonic()
     key = f"{name}:{_client_key(request)}"
     with _LOCK:
-        bucket = _BUCKETS[key]
+        bucket = _BUCKETS.setdefault(key, deque())
+        _BUCKETS.move_to_end(key)
         cutoff = now - window_seconds
         while bucket and bucket[0] <= cutoff:
             bucket.popleft()
@@ -40,6 +42,8 @@ def enforce_rate_limit(
                 headers={"Retry-After": str(max(1, window_seconds))},
             )
         bucket.append(now)
+        if len(_BUCKETS) > _MAX_KEYS:
+            _BUCKETS.popitem(last=False)
 
 
 def enforce_email_rate_limit(
