@@ -12,6 +12,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
 
 from lib.auth import require_bearer_secret
+from pymongo.errors import DuplicateKeyError
 from lib.dates import utcnow
 from lib.rate_limit import enforce_rate_limit
 from lib.db import digest_runs_col, subscribers_col, trends_col
@@ -152,15 +153,24 @@ async def _handle_cron(
         )
 
     recipients = await subscribers_col.count_documents({"cadence": cadence})
-    await digest_runs_col.insert_one(
-        {
-            "run_id": run_id,
-            "cadence": cadence,
-            "status": "queued",
-            "queued_at": utcnow(),
-            "recipients": recipients,
-        }
-    )
+    try:
+        await digest_runs_col.insert_one(
+            {
+                "run_id": run_id,
+                "cadence": cadence,
+                "status": "queued",
+                "queued_at": utcnow(),
+                "recipients": recipients,
+            }
+        )
+    except DuplicateKeyError:
+        # A concurrent retry won the unique run_id race.
+        return DigestResult(
+            accepted=True,
+            cadence=cadence,
+            recipients=0,
+            message="Duplicate delivery acknowledged",
+        )
     if not email_enabled():
         await digest_runs_col.update_one(
             {"run_id": run_id},
