@@ -1,4 +1,5 @@
 """Amazon SES email sender with the existing safety guardrails."""
+import asyncio
 import ipaddress
 import logging
 import os
@@ -27,10 +28,21 @@ def email_enabled() -> bool:
 
 
 _SHORTENERS = ("bit.ly", "tinyurl.com", "t.co", "is.gd", "cutt.ly", "goo.gl", "rebrand.ly")
-_CRED_ASK = ("reply with your password", "reply with the code", "send your password", "cvv",
-             "send us your password", "enter your password below", "confirm your card number",
-             "your full card number", "seed phrase", "recovery phrase", "verify your card",
-             "social security number", "confirm your bank details")
+_CRED_ASK = (
+    "reply with your password",
+    "reply with the code",
+    "send your password",
+    "cvv",
+    "send us your password",
+    "enter your password below",
+    "confirm your card number",
+    "your full card number",
+    "seed phrase",
+    "recovery phrase",
+    "verify your card",
+    "social security number",
+    "confirm your bank details",
+)
 _HOSTISH = re.compile(r"\b(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,})", re.I)
 
 
@@ -103,23 +115,22 @@ async def send_email(*, to: str, subject: str, html: str, reply_to: str | None =
     _assert_safe_email(subject, html)
     if not EMAIL_FROM:
         raise HTTPException(status_code=503, detail="Email sender is not configured")
-    body = {"Html": {"Data": html, "Charset": "UTF-8"}}
+
+    request = {
+        "FromEmailAddress": EMAIL_FROM,
+        "Destination": {"ToAddresses": [to]},
+        "Content": {
+            "Simple": {
+                "Subject": {"Data": subject, "Charset": "UTF-8"},
+                "Body": {"Html": {"Data": html, "Charset": "UTF-8"}},
+            }
+        },
+    }
     if reply_to or EMAIL_REPLY_TO:
-        body["ReplyToAddresses"] = [reply_to or EMAIL_REPLY_TO]
+        request["ReplyToAddresses"] = [reply_to or EMAIL_REPLY_TO]
 
     try:
-        def invoke():
-            return _ses().send_email(
-                FromEmailAddress=EMAIL_FROM,
-                Destination={"ToAddresses": [to]},
-                Content={
-                    "Simple": {
-                        "Subject": {"Data": subject, "Charset": "UTF-8"},
-                        "Body": body,
-                    }
-                },
-            )
-        response = await __import__("asyncio").to_thread(invoke)
+        response = await asyncio.to_thread(_ses().send_email, **request)
         return response.get("MessageId")
     except (ClientError, BotoCoreError) as exc:
         logger.error("SES send failed: %s", type(exc).__name__)
