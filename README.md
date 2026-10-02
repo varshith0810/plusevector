@@ -1,78 +1,129 @@
 # PulseVector — Emerging AI & Tech Signals Radar
 
-Public, no-login web app that ingests AI/technology signals from free public sources,
-detects and ranks emerging trends by an earliness + momentum score, and explains each
-trend in plain language with verifiable source links.
+PulseVector is a public, no-login radar for emerging AI and technology signals. It ingests public signals, detects emerging topics, ranks them by deterministic earliness + momentum, and uses Amazon Bedrock to explain why a trend is emerging.
 
-## Surfaces
+## Production stack
 
-- Ranked Radar (/)
-- Newest Signals (/newest)
-- Pipeline & Sources (/pipeline)
-- Scoring Model (/model)
-- Trend dossier (/trends/:id)
-- Unsubscribe (/unsubscribe)
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS, TanStack Query
+- **API:** FastAPI, PyMongo Async, Pydantic
+- **AI:** Amazon Bedrock Runtime Converse API — Gemma 3 27B
+- **Email:** Amazon SES v2
+- **Database:** MongoDB Atlas
+- **Hosting:** Render
+- **Sources:** Reddit, X, Hugging Face, GitHub, arXiv
 
-## AWS architecture
+## Architecture
 
-PulseVector is AWS-native for model enrichment, persistence, email, and scheduling:
-
-- Amazon Bedrock for trend summaries and why-it-is-trending enrichment.
-- Amazon DocumentDB for trends, raw signals, history, subscribers, and pipeline runs.
-- Amazon SES for daily and weekly digest delivery.
-- AWS Lambda + Amazon EventBridge Scheduler for production scheduled jobs.
-- S3 + CloudFront for recommended static frontend hosting.
-- ECS/Fargate or App Runner for the existing FastAPI API service.
-
-The monitored public sources remain Reddit, X, Hugging Face, GitHub, and arXiv because
-those are the systems whose signals PulseVector analyzes; they are not AWS dependencies.
-
-## Email digest
-
-Daily at 09:00 IST and weekly on Monday at 09:00 IST, digests are sent with Amazon SES.
-Subscribers are stored server-side and each message includes a signed unsubscribe URL.
-
-## Trend history
-
-Every pipeline run appends one immutable score point per trend to score_history.
-The dossier exposes the score curve and /api/accelerating computes positive movers.
-
-## Stack
-
-- Backend: FastAPI + PyMongo Async + Amazon DocumentDB + Pydantic v2.
-- AI: Amazon Bedrock Runtime Converse API.
-- Email: Amazon SES v2 API.
-- Frontend: Vite + React 19 + TypeScript + Tailwind v4 + TanStack Query.
-
-## Trend scoring (v1, deterministic)
-
+```text
+                +----------------------+
+                | Public signal APIs   |
+                | Reddit / X / HF      |
+                | GitHub / arXiv       |
+                +----------+-----------+
+                           |
+                           v
++----------------+   +----+----------------+
+| React / Vite   |-->| FastAPI on Render   |
+| Render Static  |   | ingestion + scoring |
++----------------+   +----+-------+---------+
+                           |       |
+                           |       +------> Amazon Bedrock
+                           |                Gemma 3 27B
+                           |
+                           +--------------> MongoDB Atlas
+                           |
+                           +--------------> Amazon SES
 ```
+
+## Repository layout
+
+```text
+.
+├── backend/                 # FastAPI service
+│   ├── lib/                 # infrastructure/domain helpers
+│   ├── models/              # Pydantic API contracts
+│   ├── routers/             # HTTP route modules
+│   ├── tests/               # API smoke/contract tests
+│   ├── server.py            # application entry point
+│   └── requirements.txt
+├── frontend/                # React/Vite application
+│   ├── src/components/
+│   ├── src/pages/
+│   ├── src/lib/
+│   └── package.json
+├── docs/                    # architecture, product, development docs
+├── infra/                   # infrastructure notes
+├── .github/workflows/       # CI
+├── .env.example             # non-secret configuration template
+└── render.yaml              # Render Blueprint
+```
+
+## Product surfaces
+
+- Ranked Radar
+- Newest Signals
+- Pipeline & Sources
+- Scoring Model
+- Trend Dossier
+- Score History
+- Digest Subscription / Unsubscribe
+
+## Trend pipeline
+
+1. Ingest public source items.
+2. Normalize and deduplicate.
+3. Cluster with deterministic keyword/bigram/Jaccard logic.
+4. Admit corroborated or high-engagement candidates.
+5. Calculate deterministic earliness and momentum.
+6. Enrich admitted trends with Amazon Bedrock.
+7. Persist trends and immutable score history in MongoDB Atlas.
+8. Expose ranked data through the public API.
+
+If Bedrock enrichment fails, the pipeline uses deterministic data-derived fallback text rather than fabricating evidence.
+
+## Scoring model
+
+```text
 EARLINESS = 100 · e^(−ln2 · oldest_item_age_hours / 24)
+
 MOMENTUM  = 0.6 · min(100, 20·log10(1+engagement))
           + 0.4 · min(100, 50·log10(1+mentions_24h · source_diversity))
+
 COMBINED  = 0.45 · EARLINESS + 0.55 · MOMENTUM
 ```
 
-A cluster becomes a trend when corroborated by at least 2 items, or as a single
-standout with at least 150 engagement. The same input data produces the same ordering.
+Identical input data produces deterministic ordering.
 
-Trend summaries are generated by Amazon Bedrock from the clustered public items,
-cached by cluster signature, with a deterministic data-derived fallback when inference fails.
+## Local development
 
-## Configuration
+Backend:
 
-Copy .env.example to the runtime environment. Production should set:
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn server:app --reload --port 8001
+```
 
-- AWS_REGION
-- BEDROCK_MODEL_ID
-- DOCDB_URI
-- DB_NAME
-- DOCDB_CA_FILE
-- EMAIL_FROM
-- PUBLIC_APP_URL
-- ENABLE_INTERNAL_SCHEDULER=false
-- RUN_BOOTSTRAP=false
+Frontend:
 
-Optional: X_BEARER_TOKEN, EMAIL_REPLY_TO, WEBHOOK_CRON_SECRET.
+```bash
+cd frontend
+yarn install
+yarn dev
+```
 
-See infra/README.md for the AWS deployment mapping.
+See [docs/development.md](docs/development.md) for verification commands.
+
+## Production deployment
+
+Render uses the root `render.yaml` Blueprint with separate API and static frontend services. Each service has its own `rootDir`, so build/start paths remain isolated in the monorepo. citeturn0search0turn0search1
+
+Production secrets belong in Render environment variables. Never commit AWS credentials or MongoDB connection strings.
+
+See:
+- [Architecture](docs/architecture.md)
+- [Product specification](docs/product-spec.md)
+- [Development guide](docs/development.md)
+- [Infrastructure notes](infra/README.md)
