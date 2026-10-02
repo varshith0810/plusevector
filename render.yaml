@@ -42,10 +42,18 @@ services:
         sync: false
       - key: AWS_SECRET_ACCESS_KEY
         sync: false
-      - key: WEBHOOK_CRON_SECRET
+      - key: CRON_SECRET
+        sync: false
+      - key: UNSUBSCRIBE_SECRET
+        sync: false
+      - key: ADMIN_REFRESH_TOKEN
         sync: false
       - key: X_BEARER_TOKEN
         sync: false
+      - key: ENVIRONMENT
+        value: production
+      - key: ENABLE_API_DOCS
+        value: "false"
 
   - type: web
     name: pulsevector-frontend
